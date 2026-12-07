@@ -392,6 +392,25 @@ static void desenharParede(void)
     }
 }
 
+typedef enum { TELA_INICIAL, JOGANDO, PAUSA } EstadoJogo;
+
+typedef struct {
+    EstadoJogo itens[10];
+    int topo;
+} Pilha;
+
+void empilhar(Pilha *p, EstadoJogo estado) {
+    if (p->topo < 9) p->itens[++p->topo] = estado;
+}
+
+void desempilhar(Pilha *p) {
+    if (p->topo > 0) p->topo--;
+}
+
+EstadoJogo verTopo(Pilha *p) {
+    return p->itens[p->topo];
+}
+
 //int main(void) é o ponto de entrada do programa: é por ela que a execução começa. 
 //O void indica que a função não recebe argumentos, e o int indica que ela retorna um código de resultado ao sistema operacional.
 //Ou seja é o ponto de entrada do programa: inicia e controla o ciclo principal do jogo.
@@ -508,6 +527,11 @@ int main(void)
         }
         EndDrawing();
     }
+    Pilha pilha = { {TELA_INICIAL}, 0 }; 
+
+    EstadoJogo atual = verTopo(&pilha);  // Olha o topo
+    empilhar(&pilha, JOGANDO);           // Abre nova tela
+    desempilhar(&pilha);
 
     liberarRecursos();
     CloseWindow();
