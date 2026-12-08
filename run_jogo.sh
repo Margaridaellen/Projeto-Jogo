@@ -7,6 +7,7 @@ mkdir -p "$ROOT_DIR/Jogo/inicio/output"
 gcc -std=c11 -Wall -Wextra -g3 \
   "$ROOT_DIR/Jogo/inicio/main.c" \
   "$ROOT_DIR/Jogo/inicio/audio/audio.c" \
+  "$ROOT_DIR/Jogo/inicio/video/video.c" \
   "$ROOT_DIR/Jogo/inicio/Prota.c" \
   "$ROOT_DIR/Jogo/inicio/Robo.c" \
   "$ROOT_DIR/Jogo/inicio/colisao.c" \

@@ -6,6 +6,7 @@
 #include "jogo.h"
 #include "colisao.h"
 #include "audio/audio.h"
+#include "video/video.h"
 //Define a cor de fundo antes da imagem como "Padrão"
 #define CINZA (Color){211, 211, 211, 255}
 // O formato da tela em pixels.
@@ -106,11 +107,12 @@ int dificuldadeSelecionada = 1;
 static const char *const nomesDificuldade[] = {"Facil", "Normal", "Dificil"};
 static const float multiplicadoresDificuldade[] = {0.95f, 1.15f, 1.35f};
 static float tempoPersonagemParadoDificil = 0.0f;
+static bool escapouRobo = false;
 static bool contagemRegressivaAtiva = false;
 static float tempoContagemRegressiva = 0.0f;
 static float tempoIndicacaoCorra = 0.0f;
 
-// --- ESTRUTURA DE PILHA ADICIONADA PELA SUA AMIGA ---
+
 typedef enum { TELA_INICIAL, JOGANDO, PAUSA } EstadoJogo;
 
 typedef struct {
@@ -838,6 +840,7 @@ static void reiniciarPartida(void)
     tempoSequenciaCenarios = 0.0f;
     paredeAtiva = false;
     posicaoParede = 0.0f;
+    escapouRobo = false;
     personagem.posX = 1300.0f;
     personagem.altura = alturaPadraoPersonagem;
     personagem.posY = piso.y - personagem.altura;
@@ -965,6 +968,7 @@ int main(void)
     SetRandomSeed((unsigned int)time(NULL));
     MaximizeWindow();
     SetTargetFPS(60);
+    videoExecutarIntroducao("Video Inicial/gemini_generated_video_e4153368.mp4");
     audioInicializar();
     inicializarRecursos();
     carregarRecordes();
@@ -1047,6 +1051,10 @@ int main(void)
 
         dt *= multiplicadoresDificuldade[dificuldadeSelecionada];
         float v = 500.0f * dt;
+        float progressoPercurso = fminf(tempoSequenciaCenarios / DURACAO_CENARIOS_SEGUNDOS, 1.0f);
+        float aumentoVelocidadeDificil = dificuldadeSelecionada == 2
+            ? 1.0f + progressoPercurso * 0.8f
+            : 1.0f;
 
         if (gameOver && IsKeyPressed(KEY_R))
         {
@@ -1076,7 +1084,8 @@ int main(void)
             atualizarAtaqueEDrones(dt);
 
             float multiplicadorVelocidade = tempoLentidao > 0.0f ? 0.20f : 1.0f;
-            if (dificuldadeSelecionada == 2) multiplicadorVelocidade *= 1.25f;
+            if (dificuldadeSelecionada == 2)
+                multiplicadorVelocidade *= 1.25f * aumentoVelocidadeDificil;
             float posXAnteriorPersonagem = personagem.posX;
             atualizarPersonagem(dt, v * multiplicadorVelocidade);
             atualizarPontosCenario();
@@ -1111,11 +1120,19 @@ int main(void)
                 tempoPersonagemParadoDificil = 0.0f;
             }
 
-            float impulsoAproximacaoRobo = dificuldadeSelecionada == 2 ? 1.5f : 1.0f;
+            float impulsoAproximacaoRobo = dificuldadeSelecionada == 2
+                ? 1.5f * aumentoVelocidadeDificil
+                : 1.0f;
             if (aproximandoRoboParaAtaque || perseguindoProtagonistaAposDrones)
                 impulsoAproximacaoRobo *= 1.4f;
             if (!gameOver) atualizarInimigo(dt, v * impulsoAproximacaoRobo);
             limitarPersonagensAoMundo();
+        }
+
+        if (!gameOver && paredeAtiva && tempoSequenciaCenarios >= DURACAO_CENARIOS_SEGUNDOS)
+        {
+            escapouRobo = true;
+            gameOver = true;
         }
 
         if (gameOver && !pontuacaoRegistrada)
@@ -1198,20 +1215,31 @@ int main(void)
             DrawRectangle(0, 0, largura, altura, (Color){0, 0, 0, 205});
             DrawRectangleRounded(painelFim, 0.06f, 10, (Color){7, 19, 32, 245});
             DrawRectangleRoundedLinesEx(painelFim, 0.06f, 10, 2.0f, (Color){75, 141, 164, 220});
-            const char *mensagemGameOver = "GAME OVER";
+            const char *mensagemGameOver = escapouRobo ? "FIM!" : "GAME OVER";
             const char *mensagemReiniciar = "R para tentar novamente";
+            Color corResultado = escapouRobo
+                ? (Color){111, 244, 173, 255}
+                : (Color){255, 104, 110, 255};
             DrawText(mensagemGameOver, (largura - MeasureText(mensagemGameOver, 64)) / 2,
-                     (int)(altura * 0.285f), 64, (Color){255, 104, 110, 255});
+                     (int)(altura * 0.285f), 64, corResultado);
+            if (escapouRobo)
+            {
+                const char *mensagemVitoria = "Você conseguiu escapar do robô!";
+                DrawText(mensagemVitoria, (largura - MeasureText(mensagemVitoria, 30)) / 2,
+                         (int)(altura * 0.37f), 30, (Color){179, 218, 234, 255});
+            }
             const char *pontosDaPartida = TextFormat("Pontos: %d", pontuacaoPartida);
             DrawText(pontosDaPartida, (largura - MeasureText(pontosDaPartida, 32)) / 2,
-                     (int)(altura * 0.39f), 32, (Color){255, 215, 91, 255});
+                     (int)(altura * (escapouRobo ? 0.43f : 0.39f)),
+                     32, (Color){255, 215, 91, 255});
             DrawText("Recordes de pontos", (largura - MeasureText("Recordes de pontos", 24)) / 2,
-                     (int)(altura * 0.45f), 24, (Color){255, 211, 105, 255});
+                     (int)(altura * (escapouRobo ? 0.49f : 0.45f)),
+                     24, (Color){255, 211, 105, 255});
             for (int i = 0; i < quantidadeRecordes && i < 5; i++)
             {
                 const char *linhaRecorde = TextFormat("%d. %d pontos", i + 1, recordes[i]);
                 DrawText(linhaRecorde, (largura - MeasureText(linhaRecorde, 22)) / 2,
-                         (int)(altura * 0.49f) + i * 30, 22, WHITE);
+                         (int)(altura * (escapouRobo ? 0.53f : 0.49f)) + i * 30, 22, WHITE);
             }
             DrawText(mensagemReiniciar, (largura - MeasureText(mensagemReiniciar, 20)) / 2,
                      (int)(altura * 0.70f), 20, LIGHTGRAY);
