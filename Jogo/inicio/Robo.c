@@ -1,12 +1,17 @@
 #include "jogo.h"
 #include "colisao.h"
+#include <math.h>
 
 // Variáveis compartilhadas com outros arquivos
 extern Texture2D inimigoParado[1];
 extern Texture2D animCorrendoRobo[3];
 extern Texture2D inimigoPulando[2];
+extern Texture2D animSoltandoDrone[4];
+extern bool ataqueRoboAtivo;
+extern int frameAtaqueRobo;
 extern float escalaInimigo, larguraPadraoInimigo, alturaPadraoInimigo;
 extern float larguraPadraoPersonagem, alturaPadraoPersonagem;
+extern bool perseguindoProtagonistaAposDrones;
 extern int frameInimigo;
 extern float tempoAnimacaoInimigo, tempoAterrissagemInimigo;
 extern bool olhandoParaEsquerdaRobo, roboCorrendo, isGroundedInimigo, estavaNoArInimigo;
@@ -33,18 +38,36 @@ void atualizarInimigo(float dt, float v)
 
     float centroPersonagem = personagem.posX + personagem.largura / 2.0f;
     float centroInimigo = inimigo.posX + inimigo.largura / 2.0f;
+    float distanciaSeguraCentros = (personagem.largura + inimigo.largura) / 2.0f + 25.0f;
     if (centroPersonagem - centroInimigo > 850.0f && IsKeyDown(KEY_RIGHT))
         velocidadeRobo = v;
 
-    if (centroPersonagem > centroInimigo)
+    if (!ataqueRoboAtivo &&
+        (!perseguindoProtagonistaAposDrones || fabsf(centroPersonagem - centroInimigo) > distanciaSeguraCentros))
     {
-        inimigo.posX += velocidadeRobo;
-        olhandoParaEsquerdaRobo = false;
+        if (centroPersonagem > centroInimigo)
+        {
+            inimigo.posX += velocidadeRobo;
+            olhandoParaEsquerdaRobo = false;
+        }
+        else if (centroPersonagem < centroInimigo)
+        {
+            inimigo.posX -= velocidadeRobo;
+            olhandoParaEsquerdaRobo = true;
+        }
     }
-    else if (centroPersonagem < centroInimigo)
+
+    if (perseguindoProtagonistaAposDrones)
     {
-        inimigo.posX -= velocidadeRobo;
-        olhandoParaEsquerdaRobo = true;
+        float centroRoboAtual = inimigo.posX + inimigo.largura / 2.0f;
+        if (centroPersonagem > centroRoboAtual &&
+            centroPersonagem - centroRoboAtual < distanciaSeguraCentros)
+            inimigo.posX = personagem.posX + personagem.largura / 2.0f -
+                           distanciaSeguraCentros - inimigo.largura / 2.0f;
+        else if (centroRoboAtual > centroPersonagem &&
+                 centroRoboAtual - centroPersonagem < distanciaSeguraCentros)
+            inimigo.posX = personagem.posX + personagem.largura / 2.0f +
+                           distanciaSeguraCentros - inimigo.largura / 2.0f;
     }
 
     // Gravidade e movimentação vertical
@@ -101,7 +124,11 @@ void desenharInimigo(void)
     float escalaRoboRender = 1.20f;
     float posYRoboRender = inimigo.posY;
 
-    if (!isGroundedInimigo)
+    if (ataqueRoboAtivo)
+    {
+        texturaInimigo = animSoltandoDrone[frameAtaqueRobo % 4];
+    }
+    else if (!isGroundedInimigo)
     {
         escalaRoboRender = 1.40f;
         posYRoboRender = inimigo.posY - (alturaPadraoInimigo * (escalaRoboRender - 1.0f));
@@ -122,7 +149,15 @@ void desenharInimigo(void)
     }
 
     Rectangle sourceInimigo = {0.0f, 0.0f, olhandoParaEsquerdaRobo ? -(float)texturaInimigo.width : (float)texturaInimigo.width, (float)texturaInimigo.height};
-    Rectangle destInimigo = {inimigo.posX, posYRoboRender, larguraPadraoInimigo * escalaRoboRender, alturaPadraoInimigo * escalaRoboRender};
+    Rectangle destInimigo;
+    if (ataqueRoboAtivo)
+    {
+        destInimigo = (Rectangle){inimigo.posX - 116.64f, piso.y - 259.2f, 388.8f, 259.2f};
+    }
+    else
+    {
+        destInimigo = (Rectangle){inimigo.posX, posYRoboRender, larguraPadraoInimigo * escalaRoboRender, alturaPadraoInimigo * escalaRoboRender};
+    }
     Vector2 origin = {0.0f, 0.0f};
 
     DrawTexturePro(texturaInimigo, sourceInimigo, destInimigo, origin, 0.0f, WHITE);

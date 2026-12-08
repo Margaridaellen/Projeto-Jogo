@@ -28,7 +28,11 @@ extern Texture2D animAgachandoProta[3];
 extern Texture2D inimigoParado[1];
 extern Texture2D animCorrendoRobo[3];
 extern Texture2D inimigoPulando[2];
+extern Texture2D animSoltandoDrone[4];
+extern Texture2D droneTexturas[2];
 
+extern bool ataqueRoboAtivo;
+extern int frameAtaqueRobo;
 extern float escalaPersonagem;
 extern float escalaInimigo;
 extern float larguraPadraoPersonagem;

@@ -14,6 +14,7 @@ mkdir "%ROOT%Jogo\inicio\output" >nul 2>&1
 
 "%GCC%" -std=c11 -Wall -Wextra -g3 ^
   "%ROOT%Jogo\inicio\main.c" ^
+  "%ROOT%Jogo\inicio\audio\audio.c" ^
   "%ROOT%Jogo\inicio\Prota.c" ^
   "%ROOT%Jogo\inicio\Robo.c" ^
   "%ROOT%Jogo\inicio\colisao.c" ^
